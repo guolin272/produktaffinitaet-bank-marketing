@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, roc_auc_score
@@ -28,6 +29,39 @@ print("Form (Zeilen, Spalten):", df.shape)
 print(df.head())
 print("\nAnteil yes / no:")
 print(df["y"].value_counts(normalize=True))
+
+
+# ---------------------------------------------------------------------------
+# 1b. Musteranalyse: Welche Kundengruppen schließen besonders oft ab?
+# ---------------------------------------------------------------------------
+def abschlussquote(gruppe, name):
+    """Anzahl Kunden und Abschlussquote je Gruppe, sortiert nach Quote."""
+    tabelle = (df.groupby(gruppe, observed=True)["y"]
+               .agg(Kunden="size", Abschlussquote=lambda s: s.eq("yes").mean())
+               .sort_values("Abschlussquote", ascending=False))
+    tabelle["Abschlussquote"] = (tabelle["Abschlussquote"] * 100).round(1).astype(str) + " %"
+    print(f"\nAbschlussquote nach {name} (Durchschnitt: {df['y'].eq('yes').mean():.1%}):")
+    print(tabelle)
+
+
+altersgruppe = pd.cut(df["age"], bins=[17, 25, 35, 45, 55, 65, 100],
+                      labels=["18-25", "26-35", "36-45", "46-55", "56-65", "über 65"])
+anrufe = pd.cut(df["campaign"], bins=[0, 1, 2, 3, 5, 10, 100],
+                labels=["1", "2", "3", "4-5", "6-10", "über 10"])
+
+print("\n--- Musteranalyse ---")
+abschlussquote("poutcome", "Ergebnis der früheren Kampagne")
+abschlussquote("job", "Beruf")
+abschlussquote(altersgruppe, "Altersgruppe")
+abschlussquote("month", "Kontaktmonat")
+abschlussquote(anrufe, "Anzahl Anrufe in dieser Kampagne")
+abschlussquote("housing", "Baukredit vorhanden")
+
+# Überblick über mögliche Ausreißer: Wie extrem sind die Ränder der Verteilung?
+print("\n--- Verteilung numerischer Merkmale (1 %, Median, 99 %, Max) ---")
+print(df[["age", "balance", "campaign", "previous"]]
+      .describe(percentiles=[0.01, 0.5, 0.99])
+      .loc[["min", "1%", "50%", "99%", "max"]].round(0))
 
 
 # ---------------------------------------------------------------------------
@@ -150,3 +184,56 @@ for name, modell in modelle.items():
     scores = cross_val_score(modell, X_train, y_train, cv=cv, scoring="roc_auc")
     print(f"{name:<24}{scores.mean():.3f} ± {scores.std():.3f}   "
           f"(einzeln: {np.round(scores, 3)})")
+
+
+# ---------------------------------------------------------------------------
+# 8. Ausreißer: Hilft es, extreme Werte zu kappen (Winsorizing)?
+# ---------------------------------------------------------------------------
+class Winsorizer(BaseEstimator, TransformerMixin):
+    """Kappt Werte unter dem 1. und über dem 99. Perzentil.
+
+    Die Grenzen werden NUR auf den Trainingsdaten gelernt (fit),
+    sonst würde Wissen aus den Testdaten ins Modell sickern (Data Leakage).
+    """
+
+    def __init__(self, spalten, unten=0.01, oben=0.99):
+        self.spalten = spalten
+        self.unten = unten
+        self.oben = oben
+
+    def fit(self, X, y=None):
+        self.grenzen_ = {c: (X[c].quantile(self.unten), X[c].quantile(self.oben))
+                         for c in self.spalten}
+        return self
+
+    def transform(self, X):
+        X = X.copy()
+        for c, (untergrenze, obergrenze) in self.grenzen_.items():
+            X[c] = X[c].clip(untergrenze, obergrenze)
+        return X
+
+
+ausreisser_spalten = ["balance", "campaign", "previous"]
+
+w = Winsorizer(ausreisser_spalten).fit(X_train)
+print("\n--- Winsorizing: gelernte Grenzen (1. / 99. Perzentil, nur Trainingsdaten) ---")
+for c, (lo, hi) in w.grenzen_.items():
+    betroffen = ((X_train[c] < lo) | (X_train[c] > hi)).mean()
+    print(f"{c:<10} {lo:>10.0f} bis {hi:>8.0f}   ({betroffen:.1%} der Werte gekappt)")
+
+vergleich = {
+    "Log. Regression ohne": make_pipeline(StandardScaler(),
+                                          LogisticRegression(max_iter=1000)),
+    "Log. Regression mit":  make_pipeline(Winsorizer(ausreisser_spalten), StandardScaler(),
+                                          LogisticRegression(max_iter=1000)),
+    "XGBoost ohne": XGBClassifier(n_estimators=300, learning_rate=0.05, max_depth=4,
+                                  random_state=42, eval_metric="logloss"),
+    "XGBoost mit":  make_pipeline(Winsorizer(ausreisser_spalten),
+                                  XGBClassifier(n_estimators=300, learning_rate=0.05, max_depth=4,
+                                                random_state=42, eval_metric="logloss")),
+}
+
+print("\n--- Ohne vs. mit Winsorizing (5-fache CV, ROC-AUC) ---")
+for name, modell in vergleich.items():
+    scores = cross_val_score(modell, X_train, y_train, cv=cv, scoring="roc_auc")
+    print(f"{name:<22}{scores.mean():.3f} ± {scores.std():.3f}")
