@@ -2,6 +2,9 @@
 data/*.csv
 data/*.zip
 
+# Ergebnisse (werden von src/modell.py erzeugt)
+ergebnisse/
+
 # Python
 __pycache__/
 *.pyc

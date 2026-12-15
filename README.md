@@ -27,6 +27,10 @@ Download-Anleitung: siehe [`data/README.md`](data/README.md).
 - [x] **5. Bewertung** – Accuracy vs. ROC-AUC, Abschlussquote, Recall und Lift im Top-10 %
 - [x] **6. Interpretation** – Feature Importance
 - [x] **7. Absicherung** – 5-fache stratifizierte Cross-Validation
+- [x] **8. Musteranalyse** – Abschlussquote nach Kundengruppen
+- [x] **9. Ausreißer** – Winsorizing (1./99. Perzentil) im Vergleich
+- [x] **10. Weitere Modelle** – LightGBM und einzelner Entscheidungsbaum
+- [x] **11. Dashboard** – Streamlit-Dashboard mit den wichtigsten Erkenntnissen
 
 ## Ergebnisse
 
@@ -37,6 +41,8 @@ Download-Anleitung: siehe [`data/README.md`](data/README.md).
 | Logistische Regression | 0,772 | 0,763 ± 0,003 | 49,3 % | 42,2 % | 4,22 |
 | Random Forest | 0,800 | 0,793 ± 0,004 | 50,2 % | 42,9 % | 4,29 |
 | **XGBoost** | **0,807** | **0,798 ± 0,002** | **53,1 %** | **45,4 %** | **4,54** |
+| LightGBM | *folgt* | *folgt* | *folgt* | *folgt* | *folgt* |
+| Entscheidungsbaum | *folgt* | *folgt* | *folgt* | *folgt* | *folgt* |
 
 *Top-10 %: die 10 % Kunden mit dem höchsten Affinitäts-Score. Lift = Abschlussquote in dieser Gruppe ÷ durchschnittliche Abschlussquote (11,7 %).*
 
@@ -53,6 +59,44 @@ Download-Anleitung: siehe [`data/README.md`](data/README.md).
 
 Feature Importance zeigt, *wie wichtig* ein Merkmal ist, nicht *in welche Richtung* es wirkt.
 
+## Musteranalyse: Wer schließt ab?
+
+Durchschnittliche Abschlussquote: **11,7 %**
+
+| Gruppe | Abschlussquote | Kunden |
+|---|---|---|
+| Frühere Kampagne erfolgreich (`poutcome = success`) | **64,7 %** | 1.511 |
+| Alter über 65 | **42,6 %** | 751 |
+| Studenten | **28,7 %** | 938 |
+| Alter 18–25 | 24,0 % | 1.336 |
+| Rentner | 22,8 % | 2.264 |
+| Kontakt im März / Dezember / September / Oktober | 44–52 % | je < 750 |
+| Erster Anruf der Kampagne | 14,6 % | 17.544 |
+| Ohne Baukredit | 16,7 % | 20.081 |
+| Mit Baukredit | 7,7 % | 25.130 |
+| Arbeiter (`blue-collar`) | 7,3 % | 9.732 |
+| Kontakt im Mai | 6,7 % | 13.766 |
+| Mehr als 10 Anrufe | **3,9 %** | 1.196 |
+
+**Erkenntnisse für das Marketing**
+
+- **Frühere Käufer** sind mit Abstand die beste Zielgruppe – mehr als fünfmal so hohe Quote wie der Durchschnitt.
+- **Junge (18–25) und ältere Kunden (über 65)** sowie Studenten und Rentner schließen überdurchschnittlich oft ab; die mittleren Altersgruppen (36–55) am seltensten (9,4 %).
+- **Mehr Anrufe bringen nichts:** Die Quote sinkt mit jedem weiteren Anruf, ab mehr als 10 Anrufen auf 3,9 %.
+- **Gebundenes Geld bremst:** Kunden mit Baukredit schließen nur halb so oft ab.
+- Die Monate mit hoher Quote (März, September, Oktober, Dezember) hatten **sehr wenige Kontakte**; im Mai wurde am meisten angerufen, mit der niedrigsten Quote. Das spricht eher für einen Kampagnen- als einen Kundeneffekt.
+
+## Ausreißer
+
+Extreme Werte gibt es vor allem beim Kontostand (bis 102.127 €, 99. Perzentil 13.165 €), bei der Anzahl der Anrufe (bis 63, 99. Perzentil 16) und bei früheren Kontakten (bis 275, 99. Perzentil 9). Getestet wurde **Winsorizing** auf das 1./99. Perzentil, mit Grenzen, die nur auf den Trainingsdaten gelernt werden.
+
+| Modell | ohne | mit Winsorizing |
+|---|---|---|
+| Logistische Regression | 0,763 ± 0,003 | 0,764 ± 0,004 |
+| XGBoost | 0,798 ± 0,002 | 0,797 ± 0,002 |
+
+**Ergebnis:** kein messbarer Unterschied – beide Änderungen liegen innerhalb der Streuung. Baummodelle sind robust gegen Ausreißer, und die Extremwerte sind echte Kundendaten, keine Fehler. Beibehalten wird deshalb die einfachere Variante ohne Winsorizing.
+
 ## Fazit
 
 **Empfehlung: XGBoost.** Es liegt bei allen Kennzahlen vorne und in allen fünf Cross-Validation-Durchläufen vor Random Forest. Der Vorsprung ist allerdings klein (≈ 0,005 AUC); wenn Erklärbarkeit oder einfache Wartung wichtiger sind, ist Random Forest eine gleichwertige Alternative. Die logistische Regression ist deutlich schwächer (≈ 0,03 AUC Abstand).
@@ -67,6 +111,7 @@ Feature Importance zeigt, *wie wichtig* ein Merkmal ist, nicht *in welche Richtu
 
 - Prüfen, ob Kontaktmonat und `contact_unknown` im Modell bleiben sollten (Kampagnen- statt Kundenmerkmale)
 - SHAP-Werte, um die Wirkungsrichtung der Merkmale zu sehen
+- CatBoost testen (verarbeitet Kategorien direkt, ohne One-Hot-Encoding)
 - Hyperparameter-Tuning und Kalibrierung der Wahrscheinlichkeiten
 
 ## Projektstruktur
@@ -75,7 +120,10 @@ Feature Importance zeigt, *wie wichtig* ein Merkmal ist, nicht *in welche Richtu
 ├── data/                  # Rohdaten (nicht im Repo, siehe data/README.md)
 ├── src/
 │   ├── daten_laden.py     # lädt den Datensatz nach data/
-│   └── modell.py          # Aufbereitung, Modelle, Bewertung
+│   └── modell.py          # Musteranalyse, Aufbereitung, Modelle, Bewertung
+├── dashboard/
+│   └── app.py             # Streamlit-Dashboard
+├── ergebnisse/            # von modell.py erzeugt, vom Dashboard gelesen
 ├── requirements.txt
 └── README.md
 ```
@@ -87,5 +135,6 @@ python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python src/daten_laden.py        # einmalig: Datensatz herunterladen
-python src/modell.py
+python src/modell.py             # Analyse, Modelle, Ergebnisse speichern
+streamlit run dashboard/app.py   # Dashboard im Browser öffnen
 ```
