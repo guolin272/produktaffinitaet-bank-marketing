@@ -99,7 +99,7 @@ Extreme Werte gibt es vor allem beim Kontostand (bis 102.127 €, 99. Perzentil 
 
 ## Fazit
 
-**Empfehlung: XGBoost.** Es hat die beste Cross-Validation-AUC und die besten Business-Kennzahlen im Top-10 % (Abschlussquote, Recall, Lift). **LightGBM** ist praktisch gleichauf – auf dem Testsplit sogar minimal vorne (0,808 vs. 0,807), in der Cross-Validation knapp dahinter; der Unterschied liegt innerhalb der Streuung. Random Forest folgt kurz dahinter. Wenn Erklärbarkeit oder einfache Wartung wichtiger sind, sind LightGBM oder Random Forest gleichwertige Alternativen. Die logistische Regression ist deutlich schwächer (≈ 0,03 AUC Abstand).
+**Empfehlung: XGBoost.** Es hat die beste Cross-Validation-AUC und die besten Business-Kennzahlen im Top-10 % (Abschlussquote, Recall, Lift). **LightGBM** ist praktisch gleichauf – auf dem Testsplit sogar minimal vorne (0,808 vs. 0,807), in der Cross-Validation knapp dahinter; der Unterschied liegt innerhalb der Streuung. Random Forest folgt kurz dahinter. Bei sehr großen Datenmengen wäre LightGBM wegen der kürzeren Trainingszeit eine gleichwertige Alternative. Die logistische Regression ist deutlich schwächer (≈ 0,03 AUC Abstand).
 
 Der **einzelne Entscheidungsbaum** ist am schwächsten und schwankt stark zwischen den Durchläufen (± 0,027 statt ± 0,003). Das zeigt, warum Ensembles aus vielen Bäumen besser und stabiler sind. Dafür ist er komplett als Regeln lesbar und erreicht immer noch den dreifachen Lift gegenüber zufälligen Anrufen.
 
