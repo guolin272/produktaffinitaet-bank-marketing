@@ -147,7 +147,7 @@ fig = go.Figure(go.Bar(
     hovertemplate="<b>%{x}</b><br>Abschlussquote: %{y:.1f} %<br>Kunden: %{customdata:,}<extra></extra>",
 ))
 fig.add_hline(y=durchschnitt * 100, line_dash="dash", line_color=GRAU_DUNKEL, line_width=1,
-              annotation_text=f"Durchschnitt {durchschnitt:.1%}", annotation_position="top right")
+              annotation_text=f"Durchschnitt {durchschnitt * 100:.1f} %".replace(".", ","), annotation_position="top right")
 fig.update_layout(yaxis_title="Abschlussquote (%)", xaxis_title=None, height=380,
                   margin=dict(t=30, b=10), bargap=0.3)
 st.plotly_chart(fig, width="stretch")
