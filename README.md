@@ -38,11 +38,11 @@ Download-Anleitung: siehe [`data/README.md`](data/README.md).
 
 | Modell | ROC-AUC (Test) | ROC-AUC (5-fach CV) | Abschlussquote Top-10 % | Recall Top-10 % | Lift Top-10 % |
 |---|---|---|---|---|---|
+| Entscheidungsbaum (Tiefe 4) | 0,695 | 0,681 ± 0,027 | 38,4 % | 32,8 % | 3,28 |
 | Logistische Regression | 0,772 | 0,763 ± 0,003 | 49,3 % | 42,2 % | 4,22 |
 | Random Forest | 0,800 | 0,793 ± 0,004 | 50,2 % | 42,9 % | 4,29 |
-| **XGBoost** | **0,807** | **0,798 ± 0,002** | **53,1 %** | **45,4 %** | **4,54** |
-| LightGBM | *folgt* | *folgt* | *folgt* | *folgt* | *folgt* |
-| Entscheidungsbaum | *folgt* | *folgt* | *folgt* | *folgt* | *folgt* |
+| LightGBM | 0,808 | 0,796 ± 0,003 | 51,9 % | 44,3 % | 4,43 |
+| **XGBoost** | 0,807 | **0,798 ± 0,002** | **53,1 %** | **45,4 %** | **4,54** |
 
 *Top-10 %: die 10 % Kunden mit dem höchsten Affinitäts-Score. Lift = Abschlussquote in dieser Gruppe ÷ durchschnittliche Abschlussquote (11,7 %).*
 
@@ -99,13 +99,15 @@ Extreme Werte gibt es vor allem beim Kontostand (bis 102.127 €, 99. Perzentil 
 
 ## Fazit
 
-**Empfehlung: XGBoost.** Es liegt bei allen Kennzahlen vorne und in allen fünf Cross-Validation-Durchläufen vor Random Forest. Der Vorsprung ist allerdings klein (≈ 0,005 AUC); wenn Erklärbarkeit oder einfache Wartung wichtiger sind, ist Random Forest eine gleichwertige Alternative. Die logistische Regression ist deutlich schwächer (≈ 0,03 AUC Abstand).
+**Empfehlung: XGBoost.** Es hat die beste Cross-Validation-AUC und die besten Business-Kennzahlen im Top-10 % (Abschlussquote, Recall, Lift). **LightGBM** ist praktisch gleichauf – auf dem Testsplit sogar minimal vorne (0,808 vs. 0,807), in der Cross-Validation knapp dahinter; der Unterschied liegt innerhalb der Streuung. Random Forest folgt kurz dahinter. Wenn Erklärbarkeit oder einfache Wartung wichtiger sind, sind LightGBM oder Random Forest gleichwertige Alternativen. Die logistische Regression ist deutlich schwächer (≈ 0,03 AUC Abstand).
+
+Der **einzelne Entscheidungsbaum** ist am schwächsten und schwankt stark zwischen den Durchläufen (± 0,027 statt ± 0,003). Das zeigt, warum Ensembles aus vielen Bäumen besser und stabiler sind. Dafür ist er komplett als Regeln lesbar und erreicht immer noch den dreifachen Lift gegenüber zufälligen Anrufen.
 
 **Erkenntnisse**
 
 - Bei unausgeglichenen Klassen täuscht Accuracy – ROC-AUC und Lift sagen mehr aus.
 - `duration` musste wegen **Data Leakage** raus: Die Gesprächsdauer ist erst nach dem Anruf bekannt, ein Modell damit wäre in der Praxis unbrauchbar.
-- Der Testsplit lag leicht über der Cross-Validation (0,807 vs. 0,798) – die CV-Werte sind die verlässlichere Schätzung.
+- Der Testsplit lag leicht über der Cross-Validation (z. B. XGBoost 0,807 vs. 0,798) – die CV-Werte sind die verlässlichere Schätzung. Auf dem Testsplit allein hätte LightGBM knapp gewonnen.
 
 **Nächste Schritte**
 
