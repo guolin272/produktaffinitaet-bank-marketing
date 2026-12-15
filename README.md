@@ -41,8 +41,9 @@ Download-Anleitung: siehe [`data/README.md`](data/README.md).
 
 ```
 ├── data/                  # Rohdaten (nicht im Repo, siehe data/README.md)
-├── notebooks/
-│   └── 01_produktaffinitaet.ipynb
+├── src/
+│   ├── daten_laden.py     # lädt den Datensatz nach data/
+│   └── modell.py          # Aufbereitung, Modelle, Bewertung
 ├── requirements.txt
 └── README.md
 ```
@@ -53,5 +54,6 @@ Download-Anleitung: siehe [`data/README.md`](data/README.md).
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-jupyter notebook
+python src/daten_laden.py        # einmalig: Datensatz herunterladen
+python src/modell.py
 ```
